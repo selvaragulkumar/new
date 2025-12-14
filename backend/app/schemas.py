@@ -293,3 +293,26 @@ class QuickActionResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+# Notification schemas
+class NotificationResponse(BaseModel):
+    id: int
+    user_id: int
+    title: str
+    message: str
+    notification_type: Optional[str]
+    related_id: Optional[int]
+    is_read: bool
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class NotificationCreate(BaseModel):
+    user_id: int
+    title: str
+    message: str
+    notification_type: Optional[str] = None
+    related_id: Optional[int] = None

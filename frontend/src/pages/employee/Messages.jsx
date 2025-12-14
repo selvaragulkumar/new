@@ -94,27 +94,32 @@ const Messages = ({ user }) => {
                     <div className="flex-1">
                       <div className="flex items-center space-x-2 mb-1">
                         {!msg.is_read && (
-                          <span className="w-2 h-2 bg-blue-600 rounded-full"></span>
+                          <span className="px-2 py-1 rounded text-xs font-medium bg-yellow-200 text-yellow-800">
+                            Unread
+                          </span>
                         )}
                         <h4 className="font-semibold text-gray-900">{msg.subject}</h4>
                       </div>
-                      <p className="text-sm text-gray-500">
+                      <p className="text-sm text-gray-600 mt-1">
                         From: {msg.department_id ? 'Department Manager' : 'Manager'}
                       </p>
                     </div>
-                    <div className="flex items-center space-x-2">
-                      <span className="text-xs text-gray-400">
-                        {format(new Date(msg.created_at), 'MMM dd, yyyy HH:mm')}
+                    <div className="flex items-center space-x-2 ml-4">
+                      <span className="text-xs text-gray-500">
+                        {format(new Date(msg.created_at), 'MMM dd, HH:mm')}
                       </span>
                       <button
                         onClick={() => handleDelete(msg.id)}
-                        className="text-red-600 hover:text-red-800"
+                        className="text-red-500 hover:text-red-700 p-1 rounded hover:bg-red-50"
+                        title="Delete message"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
                   </div>
-                  <p className="text-gray-700 whitespace-pre-wrap">{msg.message}</p>
+                  <p className="text-gray-700 mt-3 pl-2 border-l-2 border-gray-300 whitespace-pre-wrap">
+                    {msg.message}
+                  </p>
                 </div>
               ))}
             </div>

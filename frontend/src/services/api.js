@@ -98,5 +98,31 @@ export const getSchedules = (startDate, endDate) => {
 export const createSchedule = (scheduleData) => api.post('/schedules', scheduleData);
 export const updateSchedule = (id, scheduleData) => api.put(`/schedules/${id}`, scheduleData);
 export const deleteSchedule = (id) => api.delete(`/schedules/${id}`);
+export const generateSchedule = (startDate, endDate) => {
+  const params = new URLSearchParams();
+  params.append('start_date', startDate);
+  params.append('end_date', endDate);
+  return api.post(`/schedules/generate?${params.toString()}`);
+};
+
+// Attendance
+export const getAttendance = (startDate, endDate) => {
+  const params = new URLSearchParams();
+  if (startDate) params.append('start_date', startDate);
+  if (endDate) params.append('end_date', endDate);
+  return api.get(`/attendance?${params.toString()}`);
+};
+
+// Notifications
+export const getNotifications = (unreadOnly = false) => {
+  const params = new URLSearchParams();
+  if (unreadOnly) params.append('unread_only', 'true');
+  return api.get(`/notifications?${params.toString()}`);
+};
+export const markNotificationRead = (notificationId) =>
+  api.post(`/notifications/${notificationId}/mark-read`);
+export const markAllNotificationsRead = () => api.post('/notifications/mark-all-read');
+export const deleteNotification = (notificationId) =>
+  api.delete(`/notifications/${notificationId}`);
 
 export default api;

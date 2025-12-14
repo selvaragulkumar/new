@@ -3,17 +3,30 @@ import { format, startOfMonth, endOfMonth, addMonths, subMonths } from 'date-fns
 import Header from '../../components/layout/Header';
 import Card from '../../components/common/Card';
 import Button from '../../components/common/Button';
-import { getSchedules } from '../../services/api';
-import { ChevronLeft, ChevronRight, Calendar } from 'lucide-react';
+import Modal from '../../components/common/Modal';
+import { getSchedules, generateSchedule, listEmployees, listRoles } from '../../services/api';
+import { ChevronLeft, ChevronRight, Calendar, Sparkles } from 'lucide-react';
 
 const Schedules = ({ user }) => {
   const [schedules, setSchedules] = useState([]);
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [loading, setLoading] = useState(true);
+  const [showGenerateModal, setShowGenerateModal] = useState(false);
+  const [generating, setGenerating] = useState(false);
+  const [employees, setEmployees] = useState([]);
+  const [roles, setRoles] = useState([]);
+  const [generateForm, setGenerateForm] = useState({
+    startDate: format(startOfMonth(new Date()), 'yyyy-MM-dd'),
+    endDate: format(endOfMonth(new Date()), 'yyyy-MM-dd'),
+  });
 
   useEffect(() => {
     loadSchedules();
   }, [currentMonth]);
+
+  useEffect(() => {
+    loadEmployeesAndRoles();
+  }, []);
 
   const loadSchedules = async () => {
     try {
@@ -29,12 +42,50 @@ const Schedules = ({ user }) => {
     }
   };
 
+  const loadEmployeesAndRoles = async () => {
+    try {
+      const [empResponse, roleResponse] = await Promise.all([
+        listEmployees(),
+        listRoles(),
+      ]);
+      setEmployees(empResponse.data);
+      setRoles(roleResponse.data);
+    } catch (error) {
+      console.error('Failed to load employees and roles:', error);
+    }
+  };
+
+  const handleGenerate = async () => {
+    try {
+      setGenerating(true);
+      await generateSchedule(generateForm.startDate, generateForm.endDate);
+      setShowGenerateModal(false);
+      loadSchedules(); // Reload schedules after generation
+      alert('Schedules generated successfully!');
+    } catch (error) {
+      console.error('Failed to generate schedules:', error);
+      alert('Failed to generate schedules: ' + (error.response?.data?.detail || error.message));
+    } finally {
+      setGenerating(false);
+    }
+  };
+
   const handlePrevMonth = () => {
     setCurrentMonth(subMonths(currentMonth, 1));
   };
 
   const handleNextMonth = () => {
     setCurrentMonth(addMonths(currentMonth, 1));
+  };
+
+  const getEmployeeName = (employeeId) => {
+    const employee = employees.find(emp => emp.id === employeeId);
+    return employee ? `${employee.first_name} ${employee.last_name}` : `Employee #${employeeId}`;
+  };
+
+  const getRoleName = (roleId) => {
+    const role = roles.find(r => r.id === roleId);
+    return role ? role.name : `Role #${roleId}`;
   };
 
   if (loading) {
@@ -59,8 +110,8 @@ const Schedules = ({ user }) => {
                 <ChevronRight className="w-4 h-4" />
               </Button>
             </div>
-            <Button>
-              <Calendar className="w-4 h-4 mr-2 inline" />
+            <Button onClick={() => setShowGenerateModal(true)}>
+              <Sparkles className="w-4 h-4 mr-2 inline" />
               Generate Schedule
             </Button>
           </div>
@@ -89,11 +140,11 @@ const Schedules = ({ user }) => {
                       <td className="px-6 py-4 whitespace-nowrap text-sm">
                         {format(new Date(schedule.date), 'MMM dd, yyyy')}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm">
-                        Employee #{schedule.employee_id}
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                        {getEmployeeName(schedule.employee_id)}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm">
-                        Role #{schedule.role_id}
+                        {getRoleName(schedule.role_id)}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm">
                         {schedule.start_time} - {schedule.end_time}
@@ -111,6 +162,81 @@ const Schedules = ({ user }) => {
           )}
         </Card>
       </div>
+
+      <Modal
+        isOpen={showGenerateModal}
+        onClose={() => setShowGenerateModal(false)}
+        title="Generate Optimized Schedule"
+        size="md"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-gray-600">
+            Use our AI-powered OR-Tools constraint solver to automatically generate optimized schedules
+            based on employee skills, availability, and role requirements.
+          </p>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Start Date
+            </label>
+            <input
+              type="date"
+              value={generateForm.startDate}
+              onChange={(e) => setGenerateForm({ ...generateForm, startDate: e.target.value })}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              End Date
+            </label>
+            <input
+              type="date"
+              value={generateForm.endDate}
+              onChange={(e) => setGenerateForm({ ...generateForm, endDate: e.target.value })}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+
+          <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+            <h4 className="text-sm font-semibold text-blue-900 mb-2">The system will:</h4>
+            <ul className="text-sm text-blue-800 space-y-1">
+              <li>• Match employees to roles based on their skills</li>
+              <li>• Respect employee weekly hour limits</li>
+              <li>• Consider approved leave requests</li>
+              <li>• Ensure role coverage requirements are met</li>
+              <li>• Balance shift distribution across employees</li>
+            </ul>
+          </div>
+
+          <div className="flex justify-end space-x-3 pt-4">
+            <Button
+              variant="outline"
+              onClick={() => setShowGenerateModal(false)}
+              disabled={generating}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleGenerate}
+              disabled={generating}
+            >
+              {generating ? (
+                <>
+                  <span className="animate-spin mr-2">⚙️</span>
+                  Generating...
+                </>
+              ) : (
+                <>
+                  <Sparkles className="w-4 h-4 mr-2 inline" />
+                  Generate Schedule
+                </>
+              )}
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 };

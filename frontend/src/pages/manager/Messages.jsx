@@ -13,6 +13,7 @@ const Messages = ({ user }) => {
   const [showModal, setShowModal] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [filter, setFilter] = useState('all'); // all, sent, received
   const [formData, setFormData] = useState({
     recipient_id: '',
     subject: '',
@@ -76,6 +77,22 @@ const Messages = ({ user }) => {
     }
   };
 
+  const getEmployeeName = (employeeId) => {
+    const employee = employees.find(emp => emp.id === employeeId);
+    return employee ? `${employee.first_name} ${employee.last_name}` : `Employee #${employeeId}`;
+  };
+
+  const getFilteredMessages = () => {
+    if (filter === 'sent') {
+      return messages.filter(msg => msg.sender_id === user.id);
+    } else if (filter === 'received') {
+      return messages.filter(msg => msg.recipient_id === user.id || msg.department_id);
+    }
+    return messages;
+  };
+
+  const filteredMessages = getFilteredMessages();
+
   if (loading) {
     return <div className="p-6">Loading...</div>;
   }
@@ -86,8 +103,8 @@ const Messages = ({ user }) => {
 
       <div className="p-6">
         <Card
-          title="All Messages"
-          subtitle={`${messages.length} total messages`}
+          title="Messages"
+          subtitle={`${filteredMessages.length} of ${messages.length} messages`}
           headerAction={
             <Button onClick={() => setShowModal(true)}>
               <Plus className="w-4 h-4 mr-2 inline" />
@@ -95,7 +112,41 @@ const Messages = ({ user }) => {
             </Button>
           }
         >
-          {messages.length === 0 ? (
+          {/* Filter Tabs */}
+          <div className="flex space-x-2 mb-4 border-b border-gray-200">
+            <button
+              onClick={() => setFilter('all')}
+              className={`px-4 py-2 font-medium text-sm transition-colors border-b-2 ${
+                filter === 'all'
+                  ? 'border-blue-500 text-blue-600'
+                  : 'border-transparent text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              All ({messages.length})
+            </button>
+            <button
+              onClick={() => setFilter('sent')}
+              className={`px-4 py-2 font-medium text-sm transition-colors border-b-2 ${
+                filter === 'sent'
+                  ? 'border-blue-500 text-blue-600'
+                  : 'border-transparent text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              Sent ({messages.filter(m => m.sender_id === user.id).length})
+            </button>
+            <button
+              onClick={() => setFilter('received')}
+              className={`px-4 py-2 font-medium text-sm transition-colors border-b-2 ${
+                filter === 'received'
+                  ? 'border-blue-500 text-blue-600'
+                  : 'border-transparent text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              Received ({messages.filter(m => m.recipient_id === user.id || m.department_id).length})
+            </button>
+          </div>
+
+          {filteredMessages.length === 0 ? (
             <div className="text-center py-12">
               <Send className="w-16 h-16 mx-auto text-gray-400 mb-4" />
               <p className="text-gray-500">No messages yet</p>
@@ -103,36 +154,67 @@ const Messages = ({ user }) => {
             </div>
           ) : (
             <div className="space-y-4">
-              {messages.map((msg) => (
-                <div
-                  key={msg.id}
-                  className="border border-gray-200 rounded-lg p-4 hover:border-gray-300 transition-colors"
-                >
-                  <div className="flex justify-between items-start mb-2">
-                    <div>
-                      <h4 className="font-semibold text-gray-900">{msg.subject}</h4>
-                      <p className="text-sm text-gray-500">
-                        {msg.recipient_id ? `To: Employee #${msg.recipient_id}` : 'To: All Department'}
-                      </p>
+              {filteredMessages.map((msg) => {
+                const isSent = msg.sender_id === user.id;
+                return (
+                  <div
+                    key={msg.id}
+                    className={`border rounded-lg p-4 transition-all hover:shadow-md ${
+                      isSent
+                        ? 'border-blue-200 bg-blue-50'
+                        : 'border-gray-200 bg-white'
+                    }`}
+                  >
+                    <div className="flex justify-between items-start mb-2">
+                      <div className="flex-1">
+                        <div className="flex items-center space-x-2 mb-1">
+                          <span className={`px-2 py-1 rounded text-xs font-medium ${
+                            isSent ? 'bg-blue-200 text-blue-800' : 'bg-green-200 text-green-800'
+                          }`}>
+                            {isSent ? 'Sent' : 'Received'}
+                          </span>
+                          {!msg.is_read && !isSent && (
+                            <span className="px-2 py-1 rounded text-xs font-medium bg-yellow-200 text-yellow-800">
+                              Unread
+                            </span>
+                          )}
+                        </div>
+                        <h4 className="font-semibold text-gray-900">{msg.subject}</h4>
+                        <p className="text-sm text-gray-600 mt-1">
+                          {isSent ? (
+                            msg.recipient_id ? (
+                              <>To: {getEmployeeName(msg.recipient_id)}</>
+                            ) : (
+                              'To: All Department'
+                            )
+                          ) : (
+                            msg.sender_id ? (
+                              <>From: {getEmployeeName(msg.sender_id)}</>
+                            ) : (
+                              'From: System'
+                            )
+                          )}
+                        </p>
+                      </div>
+                      <div className="flex items-center space-x-2 ml-4">
+                        <span className="text-xs text-gray-500">
+                          {format(new Date(msg.created_at), 'MMM dd, HH:mm')}
+                        </span>
+                        <button
+                          onClick={() => handleDelete(msg.id)}
+                          className="text-red-500 hover:text-red-700 p-1 rounded hover:bg-red-50"
+                          title="Delete message"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
-                    <div className="flex items-center space-x-2">
-                      <span className="text-xs text-gray-400">
-                        {format(new Date(msg.created_at), 'MMM dd, yyyy HH:mm')}
-                      </span>
-                      <button
-                        onClick={() => handleDelete(msg.id)}
-                        className="text-red-600 hover:text-red-800"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
+                    <p className="text-gray-700 mt-3 pl-2 border-l-2 border-gray-300">
+                      {msg.message}
+                    </p>
                   </div>
-                  <p className="text-gray-700">{msg.message}</p>
-                  {msg.is_read && (
-                    <p className="text-xs text-green-600 mt-2">Read</p>
-                  )}
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </Card>
